@@ -43,6 +43,25 @@ func TestIsIgnored(t *testing.T) {
 	}
 }
 
+func TestIsNumericName(t *testing.T) {
+	tests := []struct {
+		name     string
+		expected bool
+	}{
+		{"4913", true},
+		{"0", true},
+		{"", false},
+		{"4913.php", false},
+		{"v2", false},
+	}
+
+	for _, tt := range tests {
+		if got := isNumericName(tt.name); got != tt.expected {
+			t.Errorf("isNumericName(%q) = %v, expected %v", tt.name, got, tt.expected)
+		}
+	}
+}
+
 func TestTrimPath(t *testing.T) {
 	origWorkPath := currentWorkPath
 	defer func() { currentWorkPath = origWorkPath }()

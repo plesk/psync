@@ -160,7 +160,7 @@ func runDiff(base string) error {
 func processFiles(files []string, mappingRules map[string]string, action func(file string, sourcePath string, targetPath string)) int {
 	processed := 0
 	for _, file := range files {
-		if isIgnored(file) {
+		if isIgnoredFile(file) {
 			continue
 		}
 

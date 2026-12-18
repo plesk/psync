@@ -230,6 +230,9 @@ func writeTar(w io.Writer, baseDir string, paths []string) error {
 				}
 				return nil
 			}
+			if !d.IsDir() && isIgnoredFile(rel) {
+				return nil
+			}
 
 			return writeTarEntry(tw, fp, filepath.ToSlash(rel))
 		})

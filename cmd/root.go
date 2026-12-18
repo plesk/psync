@@ -109,6 +109,16 @@ func isIgnored(eventPath string) bool {
 	return false
 }
 
+func isNumericName(name string) bool {
+	return name != "" && !strings.ContainsFunc(name, func(r rune) bool {
+		return r < '0' || r > '9'
+	})
+}
+
+func isIgnoredFile(filePath string) bool {
+	return isIgnored(filePath) || isNumericName(filepath.Base(filePath))
+}
+
 func trimPath(targetPath string) string {
 	targetPath = filepath.Join("/", targetPath)
 	targetPath = strings.TrimPrefix(targetPath, currentWorkPath+"/")
@@ -454,9 +464,13 @@ func runWatcher() error {
 func handleEvents(events []fsevents.Event, mappingRules map[string]string, debounce *debouncer, queue *syncQueue) {
 	for _, e := range events {
 		eventPath := trimPath(e.Path)
+		ignored := isIgnored(eventPath)
+		if e.Flags&fsevents.ItemIsDir == 0 {
+			ignored = isIgnoredFile(eventPath)
+		}
 
 		for sourcePath, targetPath := range mappingRules {
-			if !strings.HasPrefix(eventPath, sourcePath) || isIgnored(eventPath) {
+			if !strings.HasPrefix(eventPath, sourcePath) || ignored {
 				continue
 			}
 
