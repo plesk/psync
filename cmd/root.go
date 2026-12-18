@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"syscall"
@@ -48,6 +49,8 @@ var pleskExtensionMappingRules = map[string]string{
 }
 
 var ignorePatterns = []string{"*~", ".*.sw?", "*.tmp", "*.tmp.*", ".DS_Store", "Thumbs.db"}
+
+var sshCheckOptions = []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=5"}
 
 var currentWorkPath = ""
 var remoteHost = ""
@@ -124,6 +127,21 @@ func sshCommand(name string, args ...string) *exec.Cmd {
 		"-o", "ControlPersist=60",
 	}
 	return exec.Command(name, append(muxArgs, args...)...)
+}
+
+const dockerPrefix = "d://"
+
+var dockerContainerPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
+
+func dockerContainer(host string) (string, bool) {
+	return strings.CutPrefix(host, dockerPrefix)
+}
+
+func remoteCommand(host string, script string, sshOptions ...string) *exec.Cmd {
+	if container, ok := dockerContainer(host); ok {
+		return exec.Command("docker", "exec", "-i", container, "sh", "-c", script)
+	}
+	return sshCommand("ssh", append(sshOptions, host, script)...)
 }
 
 func formatCommandOutput(out []byte) string {
@@ -293,10 +311,27 @@ func validateRemoteHost(remoteHost string) error {
 		return fmt.Errorf("invalid remote host %q: it must not contain spaces", remoteHost)
 	}
 
-	sshArgs := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=5", remoteHost, "true"}
-	if err := sshCommand("ssh", sshArgs...).Run(); err != nil {
+	if container, ok := dockerContainer(remoteHost); ok {
+		return validateDockerContainer(container)
+	}
+
+	if err := remoteCommand(remoteHost, "true", sshCheckOptions...).Run(); err != nil {
 		return fmt.Errorf("unable to connect to %s non-interactively: %w; "+
 			"set up SSH key-based authentication (e.g. ssh-copy-id %s)", remoteHost, err, remoteHost)
+	}
+
+	return nil
+}
+
+func validateDockerContainer(container string) error {
+	if !dockerContainerPattern.MatchString(container) {
+		return fmt.Errorf("invalid Docker container %q: expected %s<container id or name>", container, dockerPrefix)
+	}
+
+	out, err := remoteCommand(dockerPrefix+container, "true").CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("unable to run commands in Docker container %s: %w%s; "+
+			"make sure Docker is available and the container is running", container, err, formatCommandOutput(out))
 	}
 
 	return nil
@@ -308,8 +343,7 @@ func validateProductPresence(mappingRules map[string]string) error {
 	}
 
 	for _, dir := range mappingRules {
-		sshArgs := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=5", remoteHost, "test", "-d", dir}
-		if err := sshCommand("ssh", sshArgs...).Run(); err != nil {
+		if err := remoteCommand(remoteHost, fmt.Sprintf("test -d %q", dir), sshCheckOptions...).Run(); err != nil {
 			return fmt.Errorf("remote directory %q does not exist on %s: %w", dir, remoteHost, err)
 		}
 		break

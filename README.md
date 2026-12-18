@@ -28,6 +28,8 @@ ssh-copy-id root@10.66.1.1
 
 On startup, `psync` verifies that the remote host is reachable without a password prompt and exits with an error if SSH key-based authentication is not set up.
 
+When the target is a Docker container (see below), SSH is not used: the `docker` CLI must be available, the container must be running and must have `sh` and `tar` inside.
+
 # Usage
 
 Basic usage:
@@ -61,6 +63,12 @@ For a generic worktree without Plesk-specific directory mappings, use `-d` (`--d
 REMOTE_HOST=10.66.1.1 psync -d /var/www/html
 ```
 
+To sync to a Docker container instead of a remote host, prefix the container id or name with `d://`. The files are delivered with `docker exec`, so no SSH access to the container is required:
+```
+REMOTE_HOST=d://plesk psync
+REMOTE_HOST=d://3f4e8a1b2c9d psync -d /var/www/html
+```
+
 To upload the files that are currently changed according to `git status` (without starting the watcher):
 ```
 REMOTE_HOST=10.66.1.1 psync diff
@@ -76,7 +84,7 @@ REMOTE_HOST=10.66.1.1 psync diff origin/main
 psync diff HEAD~5
 ```
 
-The `REMOTE_HOST` variable can also be stored in a `.env` file in the monitored directory. The value must not contain spaces; use a `user@host` form (for example, `REMOTE_HOST=root@10.66.1.1`) or a host alias from your SSH config.
+The `REMOTE_HOST` variable can also be stored in a `.env` file in the monitored directory. The value must not contain spaces; use a `user@host` form (for example, `REMOTE_HOST=root@10.66.1.1`), a host alias from your SSH config, or a `d://<container>` form for a Docker container.
 
 Every running watcher registers itself in the `~/.psync/` directory, so several copies of `psync` can be managed without
 looking through the process list.

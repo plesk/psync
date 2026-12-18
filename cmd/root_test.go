@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -430,6 +431,33 @@ func TestValidateRemoteHostUnreachable(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "SSH key-based authentication") {
 		t.Errorf("validateRemoteHost() = %v, expected a hint about SSH key-based authentication", err)
+	}
+}
+
+func TestValidateRemoteHostInvalidDockerContainer(t *testing.T) {
+	for _, host := range []string{"d://", "d://-rm", "d://name/extra", "d://a;b"} {
+		err := validateRemoteHost(host)
+		if err == nil {
+			t.Errorf("validateRemoteHost(%q) = nil, expected an error", host)
+			continue
+		}
+		if !strings.Contains(err.Error(), "invalid Docker container") {
+			t.Errorf("validateRemoteHost(%q) = %v, expected a message about an invalid container", host, err)
+		}
+	}
+}
+
+func TestRemoteCommand(t *testing.T) {
+	cmd := remoteCommand("d://plesk", "test -d /usr/local/psa", sshCheckOptions...)
+	expected := []string{"docker", "exec", "-i", "plesk", "sh", "-c", "test -d /usr/local/psa"}
+	if !slices.Equal(cmd.Args, expected) {
+		t.Errorf("remoteCommand() for a container = %v, expected %v", cmd.Args, expected)
+	}
+
+	cmd = remoteCommand("root@host", "true", sshCheckOptions...)
+	tail := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "root@host", "true"}
+	if cmd.Args[0] != "ssh" || len(cmd.Args) < len(tail) || !slices.Equal(cmd.Args[len(cmd.Args)-len(tail):], tail) {
+		t.Errorf("remoteCommand() for an SSH host = %v, expected ssh ... root@host true", cmd.Args)
 	}
 }
 

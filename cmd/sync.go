@@ -151,12 +151,12 @@ func relativePath(rule syncRule, eventPath string) string {
 
 func removePaths(rule syncRule, paths []string) {
 	for chunk := range slices.Chunk(paths, removalChunkSize) {
-		args := []string{remoteHost, "rm", "-rf"}
+		args := []string{"rm", "-rf"}
 		for _, p := range chunk {
 			args = append(args, fmt.Sprintf("%q", remotePath(rule, p)))
 		}
 
-		out, err := runWithSpinner(sshCommand("ssh", args...))
+		out, err := runWithSpinner(remoteCommand(remoteHost, strings.Join(args, " ")))
 		if err != nil {
 			log.Print(color.RedString("removal error: %s%s", err, formatCommandOutput(out)))
 			continue
@@ -183,7 +183,7 @@ func uploadPaths(rule syncRule, paths []string) {
 	}()
 
 	remoteCmd := fmt.Sprintf("mkdir -p %q && tar -xf - -C %q", rule.targetPath, rule.targetPath)
-	cmd := sshCommand("ssh", remoteHost, remoteCmd)
+	cmd := remoteCommand(remoteHost, remoteCmd)
 	cmd.Stdin = pr
 	out, err := runWithSpinner(cmd)
 	_ = pr.Close()
