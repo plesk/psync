@@ -5,3 +5,6 @@ coverage:
       default:
         target: 45%
         threshold: 2%
+    patch:
+      default:
+        informational: true

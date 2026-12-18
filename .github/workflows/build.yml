@@ -2,15 +2,9 @@ name: build
 
 on:
   push:
-    paths:
-      - '**.go'
-      - 'go.mod'
-      - '.github/workflows/build.yml'
+    branches: [ main ]
   pull_request:
-    paths:
-      - '**.go'
-      - 'go.mod'
-      - '.github/workflows/build.yml'
+    types: [ opened, synchronize, reopened ]
 
 permissions:
   contents: read
